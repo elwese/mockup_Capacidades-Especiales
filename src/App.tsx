@@ -57,7 +57,8 @@ type Patient = { id: number; name: string; age: number; history: string; medical
 type Mode = 'Individual' | 'Grupal'
 type Program = { id: number; name: string; area: string; kind: Mode; activities: string[]; patientIds: number[] }
 type Session = { id: number; ids: number[]; programIds: number[]; kind: Mode; date: string; time: string; reminder: boolean }
-type Result = { id: string; session: number; patient: number; program: number; date: string; activity: string; score: number; duration: number; notes: string; settings: string }
+type SessionResponse = { prompt: string; answer: string; correct: boolean }
+type Result = { id: string; session: number; patient: number; program: number; date: string; activity: string; score: number; duration: number; elapsedSeconds?: number; responses?: SessionResponse[]; notes: string; settings: string }
 const areas = ['Lenguaje', 'Comunicación', 'Emociones', 'Conducta', 'Funciones ejecutivas']
 const activities = ['Explorar colores', 'Asociar formas', 'Encontrar parejas']
 const day = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` }
@@ -80,7 +81,24 @@ const seedSessions: Session[] = [
   { id: 3, ids: [3, 4], programIds: [3], kind: 'Grupal', date: day(), time: '12:00', reminder: false },
   { id: 4, ids: [5], programIds: [1], kind: 'Individual', date: day(1), time: '11:00', reminder: true },
 ]
-const seedResults: Result[] = [44, 58, 53, 72, 67, 84].map((score, i) => ({ id: `demo-${i}`, session: -i-1, patient: 1, program: 1, date: day(-2-(5-i)*5), activity: activities[i%2], score, duration: 20+i, notes: 'Registro ficticio de ejemplo.', settings: 'Nivel inicial · Apoyo visual' }))
+const seedResults: Result[] = [44, 58, 53, 72, 67, 84].map((score, i) => ({
+  id: `demo-${i}`,
+  session: -i-1,
+  patient: 1,
+  program: 1,
+  date: day(-2-(5-i)*5),
+  activity: activities[i%2],
+  score,
+  duration: 20+i,
+  elapsedSeconds: (20+i)*60,
+  responses: [
+    { prompt: 'Seleccionar la figura solicitada', answer: 'Círculo', correct: i%2===0 },
+    { prompt: 'Seleccionar la figura solicitada', answer: i%3===0?'Cuadrado':'Triángulo', correct: i%3!==0 },
+    { prompt: 'Seleccionar la figura solicitada', answer: 'Estrella', correct: i%2===1 },
+  ],
+  notes: 'Registro ficticio de ejemplo.',
+  settings: 'Nivel inicial · Apoyo visual',
+}))
 type View = 'Inicio' | 'Pacientes' | 'Programas' | 'Agenda' | 'Seguimiento'
 const nav: { label: View; icon: string }[] = [{label:'Inicio',icon:'home'},{label:'Pacientes',icon:'users'},{label:'Programas',icon:'book'},{label:'Agenda',icon:'calendar'},{label:'Seguimiento',icon:'chart'}]
 const initials = (name: string) => name.split(' ').slice(0,2).map(n=>n[0]).join('')
@@ -115,6 +133,7 @@ export default function App() {
   const [query,setQuery] = useState('')
   const [filter,setFilter] = useState(0)
   const [programFilter,setProgramFilter] = useState(0)
+  const [trackingSession,setTrackingSession] = useState<number|null>(null)
   const [agendaDate,setAgendaDate] = useState('')
   const [modal,setModal] = useState<'patient'|'program'|'participants'|'session'|'reminders'|'result'|'account'|null>(null)
   const [editProgram,setEditProgram] = useState<Program|null>(null)
@@ -181,7 +200,49 @@ export default function App() {
         {view==='Programas' && <><Heading title="Programas terapéuticos" text="Organiza actividades para intervenciones individuales y grupales." action={<Button icon="plus" onClick={()=>{setEditProgram(null);setModal('program')}}>Crear programa</Button>}/><div className="grid gap-4 md:grid-cols-2">{programs.map((p,i)=><article key={p.id} className={`${card} flex flex-col gap-4 p-5`}><div className="flex flex-wrap items-center justify-between gap-2"><Tile icon="book" tone={i}/><Badge tone={p.kind==='Grupal'?1:0}>{p.kind}</Badge></div><div><h2 className="break-words font-display text-xl font-extrabold">{p.name}</h2><p className="mt-1 text-muted">{p.area}</p></div><div className="flex flex-wrap gap-2">{p.activities.map(a=><Badge key={a} tone={2}>{a}</Badge>)}</div><div className="mt-auto flex flex-wrap gap-2"><Button variant="secondary" onClick={()=>{setEditProgram(p);setModal('program')}}>Editar programa</Button><Button variant="ghost" icon="users" onClick={()=>{setEditProgram(p);setModal('participants')}}>Participantes ({p.patientIds.length})</Button></div></article>)}</div></>}
         {view==='Agenda' && <><Heading title="Agenda" text="Planifica y consulta tus sesiones individuales y grupales." action={<Button icon="plus" onClick={()=>setModal('session')}>Programar sesión</Button>}/><div className={`${card} flex flex-wrap items-end gap-3 p-4`}><Field label="Filtrar por fecha"><input className={input} type="date" value={agendaDate} onChange={e=>setAgendaDate(e.target.value)}/></Field><Button variant="secondary" onClick={()=>setAgendaDate(day())}>Hoy</Button><Button variant="secondary" onClick={()=>setAgendaDate('')}>Todas las fechas</Button><Button variant="ghost" icon="bell" onClick={()=>setModal('reminders')}>Recordatorios</Button></div>
           {agendaDays.length?agendaDays.map(date=><section key={date} className={`${card} overflow-hidden`}><div className="flex flex-wrap items-center gap-3 border-b border-line bg-[#faf8fe] px-4 py-3 sm:px-6"><Tile icon="calendar"/><h2 className="font-display text-lg font-extrabold first-letter:uppercase">{dateText(date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2>{date===day()&&<Badge>Hoy</Badge>}</div><div className="px-4 sm:px-6">{agendaSessions.filter(s=>s.date===date).map(s=>sessionRow(s))}</div></section>):<Empty>No hay sesiones para mostrar.</Empty>}</>}
-        {view==='Seguimiento' && <><Heading title="Seguimiento" text="Consulta los resultados registrados y revisa la evolución." action={<Button variant="secondary" icon="calendar" onClick={()=>go('Agenda')}>Ir a la agenda</Button>}/><div className={`${card} flex flex-wrap gap-4 p-5`}><Field label="Paciente"><select className={input} value={filter} onChange={e=>setFilter(Number(e.target.value))}><option value={0}>Todos los pacientes</option>{patients.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Programa"><select className={input} value={programFilter} onChange={e=>setProgramFilter(Number(e.target.value))}><option value={0}>Todos los programas</option>{programs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field></div><Chart results={results.filter(r=>(!filter||r.patient===filter)&&(!programFilter||r.program===programFilter))}/><section className={`${card} p-5`}><h2 className="mb-4 font-display text-xl font-extrabold">Registros de sesiones</h2>{records(results.filter(r=>(!filter||r.patient===filter)&&(!programFilter||r.program===programFilter)))}</section></>}
+        {view==='Seguimiento' && <>
+          <Heading title="Seguimiento" text="Selecciona un paciente para consultar sus sesiones pasadas." action={<Button variant="secondary" icon="calendar" onClick={()=>go('Agenda')}>Ir a la agenda</Button>}/>
+          <section className={`${card} p-5`}>
+            <Field label="Paciente">
+              <select className={input} value={filter} onChange={e=>{setFilter(Number(e.target.value));setTrackingSession(null)}}><option value={0} disabled>Selecciona un paciente</option>{patients.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            </Field>
+          </section>
+          {!filter&&<Empty>Selecciona un paciente para ver sus sesiones registradas.</Empty>}
+          {!!filter&&(()=> {
+            const patientSessions = [...new Set(results.filter(r=>r.patient===filter).map(r=>r.session))]
+              .map(sessionId=>({sessionId, records:results.filter(r=>r.patient===filter&&r.session===sessionId)}))
+              .sort((a,b)=>b.records[0].date.localeCompare(a.records[0].date))
+            if(!patientSessions.length)return <Empty>Este paciente no tiene sesiones registradas.</Empty>
+            const selected=patientSessions.find(item=>item.sessionId===trackingSession)
+            return <div className="grid gap-4">
+              <section className={`${card} p-5`}>
+                <h2 className="mb-4 font-display text-xl font-extrabold">Sesiones pasadas</h2>
+                <div className="grid gap-2">{patientSessions.map(({sessionId,records:sessionRecords},i)=>{
+                  const first=sessionRecords[0]
+                  const scheduled=sessions.find(s=>s.id===sessionId)
+                  return <button key={sessionId} onClick={()=>setTrackingSession(sessionId)} className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left ${trackingSession===sessionId?'border-brand bg-[#f7f3ff]':'border-line hover:bg-wash'}`}>
+                    <Tile icon="calendar" tone={i%4}/><span className="min-w-0 flex-1"><strong className="block">Sesión del {dateText(first.date,{day:'numeric',month:'long',year:'numeric'})}</strong><span className="text-muted">{first.activity} · {sessionRecords.length} {sessionRecords.length===1?'registro':'registros'}{scheduled?` · ${scheduled.time}`:''}</span></span><Icon name="chevron" size={17}/>
+                  </button>
+                })}</div>
+              </section>
+              {selected&&<section className={`${card} p-5 sm:p-6`}>
+                <h2 className="font-display text-xl font-extrabold">Detalle de la sesión</h2>
+                {selected.records.map(r=>{
+                  const elapsed=r.elapsedSeconds ?? r.duration*60
+                  const minutes=Math.floor(elapsed/60)
+                  const seconds=elapsed%60
+                  return <article key={r.id} className="mt-5 border-t border-line pt-5 first:mt-3 first:border-0 first:pt-0">
+                    <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-display text-lg font-extrabold">{r.activity}</h3><p className="mt-1 text-muted">{programName(r.program)} · {dateText(r.date,{day:'numeric',month:'long',year:'numeric'})}</p></div><Badge tone={1}>{r.score}%</Badge></div>
+                    <dl className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Tiempo registrado</dt><dd className="text-muted">{minutes} min {seconds} s</dd></div><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Duración registrada</dt><dd className="text-muted">{r.duration} minutos</dd></div><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Configuración</dt><dd className="break-words text-muted">{r.settings}</dd></div></dl>
+                    <h4 className="mt-5 font-bold">Respuestas registradas</h4>
+                    {r.responses?.length?<div className="mt-2 grid gap-2">{r.responses.map((response,i)=><div key={`${r.id}-${i}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3"><span className="flex-1"><strong className="block">{response.prompt}</strong><span className="text-muted">Respuesta: {response.answer}</span></span><Badge tone={response.correct?1:3}>{response.correct?'Correcta':'Incorrecta'}</Badge></div>)}</div>:<p className="mt-2 text-muted">No hay respuestas registradas para esta actividad.</p>}
+                    <div className="mt-4 rounded-xl bg-wash p-3"><strong>Observaciones</strong><p className="whitespace-pre-wrap break-words text-muted">{r.notes||'Sin observaciones.'}</p></div>
+                  </article>
+                })}
+              </section>}
+            </div>
+          })()}
+        </>}
       </main>
     </div>
     {message&&<div role="status" className="fixed right-4 bottom-4 z-20 max-w-[calc(100%-2rem)] rounded-xl bg-ink px-4 py-3 font-semibold text-white">{message}</div>}
@@ -191,7 +252,7 @@ export default function App() {
       {modal==='participants'&&editProgram&&<ParticipantsForm program={editProgram} patients={patients} save={patientIds=>{setPrograms(old=>old.map(p=>p.id===editProgram.id?{...p,patientIds}:p));setModal(null);notify('Participantes actualizados.')}}/>}
       {modal==='session'&&<SessionForm patients={patients} programs={programs} initialDate={view==='Agenda'?agendaDate:day()} save={s=>{setSessions(old=>[...old,s]);setAgendaDate('');setModal(null);go('Agenda');notify('Sesión programada.')}}/>}
       {modal==='reminders'&&<><p className="mb-4 text-muted">Sesiones pendientes con recordatorio activado en esta demostración.</p>{reminders.length?reminders.map(s=><div key={s.id} className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3"><span><strong>{sessionPrograms(s)}</strong><br/>{dateText(s.date)} · {s.time} · {s.ids.map(name).join(', ')}</span><Button variant="ghost" onClick={()=>{setModal(null);setAgendaDate(s.date);go('Agenda')}}>Ver en agenda</Button></div>):<Empty>No hay recordatorios pendientes.</Empty>}</>}
-      {modal==='result'&&detail&&<dl className="grid gap-3">{Object.entries({'Paciente':name(detail.patient),'Programa':programName(detail.program),'Fecha':dateText(detail.date),'Actividad':detail.activity,'Resultado':`${detail.score}%`,'Duración':`${detail.duration} min`,'Configuración':detail.settings,'Observaciones':detail.notes||'Sin observaciones'}).map(([k,v])=><div key={k} className="rounded-xl bg-wash p-3"><dt className="font-bold">{k}</dt><dd className="whitespace-pre-wrap break-words text-muted">{v}</dd></div>)}</dl>}
+      {modal==='result'&&detail&&<dl className="grid gap-3">{Object.entries({'Paciente':name(detail.patient),'Programa':programName(detail.program),'Fecha':dateText(detail.date),'Actividad':detail.activity,'Resultado':`${detail.score}%`,'Duración':`${detail.duration} min`,'Tiempo':`${Math.floor((detail.elapsedSeconds ?? detail.duration*60)/60)} min ${(detail.elapsedSeconds ?? detail.duration*60)%60} s`,'Configuración':detail.settings,'Observaciones':detail.notes||'Sin observaciones'}).map(([k,v])=><div key={k} className="rounded-xl bg-wash p-3"><dt className="font-bold">{k}</dt><dd className="whitespace-pre-wrap break-words text-muted">{v}</dd></div>)}</dl>}
       {modal==='account'&&<div className="grid gap-4"><p className="text-muted">Ana Morales · Profesional de ejemplo. Los cambios solo se conservan mientras la demostración sigue abierta.</p><Button icon="logout" variant="secondary" onClick={()=>{setModal(null);setSignedIn(false)}}>Salir de la demostración</Button></div>}
     </Modal>}
   </div>
@@ -315,6 +376,7 @@ function Kiosk({session,sessions,programs,name,choose,exit,save,schedule}:{sessi
   const [logs,setLogs]=useState<Record<string,Result>>({})
   const [attempts,setAttempts]=useState<Record<number,{count:number;correct:number}>>({})
   const [changes,setChanges]=useState<Record<number,string[]>>({})
+  const [responses,setResponses]=useState<Record<number,SessionResponse[]>>({})
   const selectedPrograms=(session?.programIds??[]).flatMap(id=>programs.filter(p=>p.id===id))
   const programsLabel=selectedPrograms.map(p=>p.name).join(' · ')
   const ids=session?.ids??[]
@@ -331,7 +393,8 @@ function Kiosk({session,sessions,programs,name,choose,exit,save,schedule}:{sessi
     e.preventDefault()
     if(!session||activityProgram===null)return
     const f=new FormData(e.currentTarget)
-    const items=ids.map(id=>({id:`${session.id}-${id}-${start}`,session:session.id,patient:id,program:activityProgram,date:session.date,activity,score:Number(f.get(`score-${id}`)),duration:Number(f.get(`duration-${id}`)),notes:String(f.get(`notes-${id}`)).trim(),settings:settingsLog(id)}))
+    const elapsedSeconds=Math.max(1,Math.floor((Date.now()-start)/1000))
+    const items=ids.map(id=>({id:`${session.id}-${id}-${start}`,session:session.id,patient:id,program:activityProgram,date:session.date,activity,score:Number(f.get(`score-${id}`)),duration:Number(f.get(`duration-${id}`)),elapsedSeconds,responses:responses[id]??[],notes:String(f.get(`notes-${id}`)).trim(),settings:settingsLog(id)}))
     setLogs(old=>({...old,...Object.fromEntries(items.map(r=>[r.id,r]))}));transition('summary')
   }
   return <div className="min-h-dvh bg-[#f6f2ff]"><header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-4 sm:px-8"><Logo/><div className="flex flex-wrap items-center gap-2"><Badge>Modo kiosco</Badge><Button variant="secondary" onClick={()=>Object.keys(logs).length||['play','record'].includes(step)?setLeave(true):exit()}>Volver a la web</Button></div></header>
@@ -339,9 +402,9 @@ function Kiosk({session,sessions,programs,name,choose,exit,save,schedule}:{sessi
       {step==='select'&&<><Heading title="Sesiones de hoy" text="Elige una sesión pendiente de hoy para empezar las actividades."/><section className={`${card} grid gap-3 p-5`}>{sessions.length?sessions.map(s=><button key={s.id} onClick={()=>{choose(s);transition('confirm')}} className="flex min-h-16 items-center gap-3 rounded-xl border border-line p-3 text-left hover:bg-wash"><Tile icon="calendar"/><span className="min-w-0 flex-1 break-words"><strong className="block">{s.ids.map(name).join(', ')}</strong><span className="text-muted">{s.programIds.map(id=>programs.find(p=>p.id===id)?.name).join(' · ')} · {s.time}</span></span><Icon name="chevron"/></button>):<Empty>No hay sesiones pendientes para hoy.</Empty>}<div><Button onClick={schedule} variant="secondary" icon="plus">Programar una sesión en la web</Button></div></section></>}
       {step==='confirm'&&<><Heading title="Confirma la sesión" text="Comprueba los participantes y los programas de esta sesión."/><section className={`${card} grid gap-4 p-6`}><div><Badge tone={1}>{session?.kind}</Badge></div><h2 className="break-words font-display text-2xl font-extrabold">{programsLabel}</h2>{ids.map((id,i)=><div key={id} className="flex items-center gap-3"><Avatar name={name(id)} tone={i}/><strong>{name(id)}</strong></div>)}<div className="flex flex-wrap gap-3"><Button variant="secondary" onClick={()=>{choose(null);transition('select')}}>Cambiar sesión</Button><Button icon="arrow" onClick={()=>transition('activities')}>Confirmar y continuar</Button></div></section></>}
       {step==='activities'&&<><Heading title="Elige una actividad" text="Las actividades se agrupan por programa."/>
-        {selectedPrograms.map(p=><section key={p.id} className="grid gap-2"><h2 className="break-words font-display text-lg font-extrabold">{p.name}</h2><div className="grid gap-3 sm:grid-cols-2">{p.activities.map((a,i)=><button key={a} onClick={()=>{setActivity(a);setActivityProgram(p.id);setAttempts({});setChanges({});setParticipant(0);setRound(0);setPicked(null);setStart(Date.now());transition('play')}} className={`${card} flex min-h-24 items-center gap-3 p-4 text-left hover:border-brand`}><Tile icon={i%2?'spark':'play'} tone={i}/><strong className="flex-1 text-lg">{a}</strong><Icon name="chevron"/></button>)}</div></section>)}
+        {selectedPrograms.map(p=><section key={p.id} className="grid gap-2"><h2 className="break-words font-display text-lg font-extrabold">{p.name}</h2><div className="grid gap-3 sm:grid-cols-2">{p.activities.map((a,i)=><button key={a} onClick={()=>{setActivity(a);setActivityProgram(p.id);setAttempts({});setChanges({});setResponses({});setParticipant(0);setRound(0);setPicked(null);setStart(Date.now());transition('play')}} className={`${card} flex min-h-24 items-center gap-3 p-4 text-left hover:border-brand`}><Tile icon={i%2?'spark':'play'} tone={i}/><strong className="flex-1 text-lg">{a}</strong><Icon name="chevron"/></button>)}</div></section>)}
         <div><Button variant="secondary" onClick={()=>transition(Object.keys(logs).length?'summary':'confirm')}>Volver</Button></div></>}
-      {step==='play'&&<><Heading title={activity} text={`Turno de ${name(ids[participant]??ids[0])}`} action={<Button variant="secondary" icon="sliders" onClick={()=>setSettings(true)}>Controles profesionales</Button>}/><section className={`${card} grid justify-items-center gap-5 p-5 text-center sm:p-8`}><div className="grid min-h-24 place-items-center gap-2"><h2 className="font-display text-2xl font-extrabold">{activity===activities[0]?`Toca la figura de color ${choices[target].colorName}`:activity===activities[1]?`Encuentra: ${choices[target].label.toLowerCase()}`:'Encuentra la figura igual'}</h2>{(hints||activity===activities[2])&&<span className="text-5xl leading-none" style={{color:choices[target].color}} aria-label={choices[target].label}>{choices[target].symbol}</span>}</div><div className="grid w-full max-w-xl grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(110px,1fr))]">{choices.slice(0,level==='Intermedio'?4:3).map((c,i)=><button key={c.label} aria-label={`${c.label}, color ${c.colorName}`} disabled={picked!==null} onClick={()=>{setPicked(i);const id=ids[participant];setAttempts(old=>({...old,[id]:{count:(old[id]?.count??0)+1,correct:(old[id]?.correct??0)+Number(i===target)}}))}} className={`grid min-h-24 place-items-center rounded-2xl border-2 bg-wash py-4 text-5xl leading-none ${picked===i?'border-brand':'border-line hover:border-brand'}`} style={{color:c.color}}>{c.symbol}</button>)}</div><p aria-live="polite" className="min-h-6 font-bold">{picked===null?'Elige una opción.':picked===target?'¡Lo encontraste!':'Sigamos con otra figura.'}</p><div className="flex flex-wrap justify-center gap-3">{picked!==null&&<Button icon="arrow" onClick={()=>{setRound(round+1);setPicked(null)}}>Siguiente figura</Button>}{ids.length>1&&<Button variant="secondary" onClick={()=>{setParticipant((participant+1)%ids.length);setRound(round+1);setPicked(null)}}>Cambiar turno</Button>}<Button variant="secondary" onClick={()=>transition('record')}>Finalizar actividad</Button></div></section></>}
+      {step==='play'&&<><Heading title={activity} text={`Turno de ${name(ids[participant]??ids[0])}`} action={<Button variant="secondary" icon="sliders" onClick={()=>setSettings(true)}>Controles profesionales</Button>}/><section className={`${card} grid justify-items-center gap-5 p-5 text-center sm:p-8`}><div className="grid min-h-24 place-items-center gap-2"><h2 className="font-display text-2xl font-extrabold">{activity===activities[0]?`Toca la figura de color ${choices[target].colorName}`:activity===activities[1]?`Encuentra: ${choices[target].label.toLowerCase()}`:'Encuentra la figura igual'}</h2>{(hints||activity===activities[2])&&<span className="text-5xl leading-none" style={{color:choices[target].color}} aria-label={choices[target].label}>{choices[target].symbol}</span>}</div><div className="grid w-full max-w-xl grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(110px,1fr))]">{choices.slice(0,level==='Intermedio'?4:3).map((c,i)=><button key={c.label} aria-label={`${c.label}, color ${c.colorName}`} disabled={picked!==null} onClick={()=>{setPicked(i);const id=ids[participant];setAttempts(old=>({...old,[id]:{count:(old[id]?.count??0)+1,correct:(old[id]?.correct??0)+Number(i===target)}}));const prompt=activity===activities[0]?`Tocar la figura de color ${choices[target].colorName}`:activity===activities[1]?`Encontrar: ${choices[target].label.toLowerCase()}`:'Encontrar la figura igual';setResponses(old=>({...old,[id]:[...(old[id]??[]),{prompt,answer:c.label,correct:i===target}]}))}} className={`grid min-h-24 place-items-center rounded-2xl border-2 bg-wash py-4 text-5xl leading-none ${picked===i?'border-brand':'border-line hover:border-brand'}`} style={{color:c.color}}>{c.symbol}</button>)}</div><p aria-live="polite" className="min-h-6 font-bold">{picked===null?'Elige una opción.':picked===target?'¡Lo encontraste!':'Sigamos con otra figura.'}</p><div className="flex flex-wrap justify-center gap-3">{picked!==null&&<Button icon="arrow" onClick={()=>{setRound(round+1);setPicked(null)}}>Siguiente figura</Button>}{ids.length>1&&<Button variant="secondary" onClick={()=>{setParticipant((participant+1)%ids.length);setRound(round+1);setPicked(null)}}>Cambiar turno</Button>}<Button variant="secondary" onClick={()=>transition('record')}>Finalizar actividad</Button></div></section></>}
       {step==='record'&&<><Heading title="Registrar resultados" text="Revisa y registra el resultado de cada participante."/><form onSubmit={record} className="grid gap-4">{ids.map(id=><section key={id} className={`${card} grid gap-4 p-5`}><h2 className="font-display text-xl font-extrabold">{name(id)}</h2><div className="grid gap-4 sm:grid-cols-2"><Field label="Resultado (%)"><input className={input} name={`score-${id}`} type="number" min={0} max={100} required defaultValue={attempts[id]?.count?Math.round(attempts[id].correct*100/attempts[id].count):undefined}/></Field><Field label="Duración (minutos)"><input className={input} name={`duration-${id}`} type="number" min={1} required defaultValue={Math.max(1,Math.round((Date.now()-start)/60000))}/></Field></div><Field label="Observaciones y notas"><textarea className={input} name={`notes-${id}`} rows={3} placeholder="Notas del profesional"/></Field><p className="text-muted">{settingsLog(id)}</p></section>)}<div className="flex flex-wrap gap-3"><Button variant="secondary" onClick={()=>transition('play')}>Volver a la actividad</Button><Button type="submit" icon="check">Confirmar resultados</Button></div></form></>}
       {step==='summary'&&<><Heading title="Resumen de la sesión" text="Cada resultado se guardará en el historial del participante con su programa correspondiente."/><section className={`${card} grid gap-3 p-5`}><h2 className="break-words font-display text-xl font-extrabold">{programsLabel}</h2>{Object.values(logs).map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-wash p-3"><span className="min-w-0 break-words"><strong>{name(r.patient)}</strong><br/>{selectedPrograms.find(p=>p.id===r.program)?.name} · {r.activity} · {r.duration} min</span><Badge tone={1}>{r.score}%</Badge></div>)}<div className="mt-3 flex flex-wrap gap-3"><Button variant="secondary" onClick={()=>transition('activities')}>Elegir otra actividad</Button><Button icon="check" onClick={()=>save(Object.values(logs))}>Finalizar y guardar sesión</Button></div></section></>}
     </main>
