@@ -220,8 +220,16 @@ export default function App() {
                 <div className="grid gap-2">{patientSessions.map(({sessionId,records:sessionRecords},i)=>{
                   const first=sessionRecords[0]
                   const scheduled=sessions.find(s=>s.id===sessionId)
-                  return <button key={sessionId} onClick={()=>setTrackingSession(sessionId)} className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left ${trackingSession===sessionId?'border-brand bg-[#f7f3ff]':'border-line hover:bg-wash'}`}>
-                    <Tile icon="calendar" tone={i%4}/><span className="min-w-0 flex-1"><strong className="block">Sesión del {dateText(first.date,{day:'numeric',month:'long',year:'numeric'})}</strong><span className="text-muted">{first.activity} · {sessionRecords.length} {sessionRecords.length===1?'registro':'registros'}{scheduled?` · ${scheduled.time}`:''}</span></span><Icon name="chevron" size={17}/>
+                  const average=Math.round(sessionRecords.reduce((total,r)=>total+r.score,0)/sessionRecords.length)
+                  const elapsed=sessionRecords.reduce((total,r)=>total+(r.elapsedSeconds ?? r.duration*60),0)
+                  const elapsedMinutes=Math.floor(elapsed/60)
+                  const elapsedSeconds=elapsed%60
+                  return <button key={sessionId} onClick={()=>setTrackingSession(sessionId)} className={`grid gap-3 rounded-xl border p-4 text-left transition ${trackingSession===sessionId?'border-brand bg-[#f7f3ff]':'border-line hover:bg-wash'}`}>
+                    <span className="flex items-center gap-3"><Tile icon="calendar" tone={i%4}/><span className="min-w-0 flex-1"><strong className="block">Sesión del {dateText(first.date,{day:'numeric',month:'long',year:'numeric'})}</strong><span className="text-muted">{sessionRecords.length} {sessionRecords.length===1?'actividad':'actividades'}{scheduled?` · ${scheduled.time}`:''}</span></span><Badge tone={1}>{average}%</Badge><Icon name="chevron" size={17}/></span>
+                    <span className="grid gap-2 border-t border-line pt-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                      <span className="grid gap-1.5"><span className="flex justify-between gap-2 text-xs font-bold text-muted"><span>Visualización general</span><span>{average}%</span></span><span className="h-2 overflow-hidden rounded-full bg-[#ebe6f3]"><span className="block h-full rounded-full bg-brand" style={{width:`${Math.min(100,average)}%`}}/></span></span>
+                      <span className="text-sm font-semibold text-muted">Tiempo: {elapsedMinutes} min {elapsedSeconds} s</span>
+                    </span>
                   </button>
                 })}</div>
               </section>
@@ -233,7 +241,7 @@ export default function App() {
                   const seconds=elapsed%60
                   return <article key={r.id} className="mt-5 border-t border-line pt-5 first:mt-3 first:border-0 first:pt-0">
                     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-display text-lg font-extrabold">{r.activity}</h3><p className="mt-1 text-muted">{programName(r.program)} · {dateText(r.date,{day:'numeric',month:'long',year:'numeric'})}</p></div><Badge tone={1}>{r.score}%</Badge></div>
-                    <dl className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Tiempo registrado</dt><dd className="text-muted">{minutes} min {seconds} s</dd></div><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Duración registrada</dt><dd className="text-muted">{r.duration} minutos</dd></div><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Configuración</dt><dd className="break-words text-muted">{r.settings}</dd></div></dl>
+                    <dl className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Tiempo registrado</dt><dd className="text-muted">{minutes} min {seconds} s</dd></div><div className="rounded-xl bg-wash p-3"><dt className="font-bold">Configuración</dt><dd className="break-words text-muted">{r.settings}</dd></div></dl>
                     <h4 className="mt-5 font-bold">Respuestas registradas</h4>
                     {r.responses?.length?<div className="mt-2 grid gap-2">{r.responses.map((response,i)=><div key={`${r.id}-${i}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3"><span className="flex-1"><strong className="block">{response.prompt}</strong><span className="text-muted">Respuesta: {response.answer}</span></span><Badge tone={response.correct?1:3}>{response.correct?'Correcta':'Incorrecta'}</Badge></div>)}</div>:<p className="mt-2 text-muted">No hay respuestas registradas para esta actividad.</p>}
                     <div className="mt-4 rounded-xl bg-wash p-3"><strong>Observaciones</strong><p className="whitespace-pre-wrap break-words text-muted">{r.notes||'Sin observaciones.'}</p></div>
