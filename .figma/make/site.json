@@ -1,0 +1,10 @@
+{
+  "description": "Plataforma para profesionales terapéuticos que gestiona pacientes, programas y sesiones, registra resultados y facilita el seguimiento de la evolución infantil.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
