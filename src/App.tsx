@@ -226,9 +226,9 @@ export default function App() {
                   const elapsedSeconds=elapsed%60
                   return <button key={sessionId} onClick={()=>setTrackingSession(sessionId)} className={`grid gap-3 rounded-xl border p-4 text-left transition ${trackingSession===sessionId?'border-brand bg-[#f7f3ff]':'border-line hover:bg-wash'}`}>
                     <span className="flex items-center gap-3"><Tile icon="calendar" tone={i%4}/><span className="min-w-0 flex-1"><strong className="block">Sesión del {dateText(first.date,{day:'numeric',month:'long',year:'numeric'})}</strong><span className="text-muted">{sessionRecords.length} {sessionRecords.length===1?'actividad':'actividades'}{scheduled?` · ${scheduled.time}`:''}</span></span><Badge tone={1}>{average}%</Badge><Icon name="chevron" size={17}/></span>
-                    <span className="grid gap-2 border-t border-line pt-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                      <span className="grid gap-1.5"><span className="flex justify-between gap-2 text-xs font-bold text-muted"><span>Visualización general</span><span>{average}%</span></span><span className="h-2 overflow-hidden rounded-full bg-[#ebe6f3]"><span className="block h-full rounded-full bg-brand" style={{width:`${Math.min(100,average)}%`}}/></span></span>
-                      <span className="text-sm font-semibold text-muted">Tiempo: {elapsedMinutes} min {elapsedSeconds} s</span>
+                    <span className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-sm font-semibold text-muted">
+                      <span>Porcentaje: {average}%</span>
+                      <span>Tiempo: {elapsedMinutes} min {elapsedSeconds} s</span>
                     </span>
                   </button>
                 })}</div>
